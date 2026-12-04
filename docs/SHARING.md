@@ -62,7 +62,7 @@ A received file comes from another player, so it is treated as untrusted:
 - **Never run as code.** The directory inside the file is stored as text blocks. Directory Keeper reads them with its own small parser, which accepts only plain data: text, numbers, true/false and nested lists. Anything else, such as function calls or extra code, makes the import stop with "This export could not be read".
 - **Checked field by field.** Only the fields Total RP 3 uses are kept, with the expected types. Character names containing control characters or UI escape codes are rejected, and texts are limited to 256 KB. Oversized or deeply nested entries are rejected.
 - **Cleaned by Total RP 3.** New profiles go through Total RP 3's own sanitizers, the same ones it uses for profiles received in game.
-- **Version check.** The export records Total RP 3's data format. An import from a different Total RP 3 data format is refused, so both players need the same Total RP 3 version.
+- **Version check.** The export records Total RP 3's data format. An import from an incompatible Total RP 3 data format is refused.
 
 One limit to be aware of: the game itself loads every saved-variables file as Lua when it starts. That is true of all addon files, and Directory Keeper cannot change it. Only accept exchange files from people you trust, as you would with an addon.
 

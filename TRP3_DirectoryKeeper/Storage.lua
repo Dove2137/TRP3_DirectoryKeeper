@@ -16,7 +16,8 @@ local _, ns = ...
 
 local Serializer = ns.Serializer
 local pairs, ipairs, next, type, tostring, pcall = pairs, ipairs, next, type, tostring, pcall
-local loadstring, setfenv, issecretvalue = loadstring, setfenv, issecretvalue
+local loadstring, setfenv = loadstring, setfenv
+local issecretvalue = issecretvalue or function() return false end
 local byte, concat, find = string.byte, table.concat, string.find
 
 local Storage = {}
@@ -77,19 +78,29 @@ local function Fingerprint(entry)
 		local text
 		-- TRP3 reads some values (such as the guild) from the game, so they can be secrets, which
 		-- must not be read or compared.
-		if issecretvalue(value) then
-			text = "secret"
-		else
-			local valueType = type(value)
-			if valueType == "table" then
-				local version = value.v
-				if version ~= nil then
-					text = value.read == nil and tostring(version) or tostring(version) .. "/" .. tostring(value.read)
-				else
-					text = "#" .. CountKeys(value)
+		if not issecretvalue(key) then
+			if issecretvalue(value) then
+				text = "secret"
+			else
+				local valueType = type(value)
+				if valueType == "table" then
+					local version = value.v
+					if issecretvalue(version) or version ~= nil then
+						local read = value.read
+						local versionText = issecretvalue(version) and "secret" or tostring(version)
+						if issecretvalue(read) then
+							text = versionText .. "/secret"
+						elseif read == nil then
+							text = versionText
+						else
+							text = versionText .. "/" .. tostring(read)
+						end
+					else
+						text = "#" .. CountKeys(value)
+					end
+				elseif valueType == "string" or valueType == "number" or valueType == "boolean" then
+					text = tostring(value)
 				end
-			elseif valueType == "string" or valueType == "number" or valueType == "boolean" then
-				text = tostring(value)
 			end
 		end
 		if text then -- anything else is never saved (see Serializer.lua)

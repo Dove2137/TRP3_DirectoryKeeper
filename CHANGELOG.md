@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 (2026-12-04)
+
+- **Works with Total RP 3 3.5.6.** Total RP 3 3.5.6 raised its internal data format number from 25 to 26 to repair invalid player profile IDs in `TRP3_Profiles`, without changing the directory (`TRP3_Register`). Existing archives from format 25 carry on without pausing and update to format 26 at the next logout, and exports remain compatible between formats 25 and 26. Unknown future format changes still pause as before.
+- **World of Warcraft Retail 12.1.7.** Updated all three TOC files to Interface `120107` alongside WoW Forever `16001`.
+- **Safer logout and secret-value handling.** `PLAYER_LOGOUT` is now registered before creating the directory buttons, and button creation is guarded so a layout change in Total RP 3 can never stop the logout trim from running. Entry fingerprints now also skip secret keys and nested secret fields without failing.
+
 ## 1.1.1 (2026-11-13)
 
 - **A missing or damaged archive file is noticed.** If the game could not read the archive file, Directory Keeper used to treat that as a first start and wrote a new, nearly empty archive at logout. It now compares the archive with a record of its last save, kept in its own file. If the archive is missing or holds fewer than half the profiles, it pauses, writes nothing, and explains how to save the game's backup copy (`TRP3_DirectoryKeeper_Archive.lua.bak`) before logging out. `/tdk accept` carries on with the archive as it is.

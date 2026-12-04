@@ -18,13 +18,16 @@ local function Log(env, message)
 end
 
 local function NewFrame(env, name)
-	local frame = { scripts = {}, events = {}, scale = 1, points = {} }
+	local frame = { scripts = {}, events = {}, scale = 1, points = {}, shown = true }
 	function frame:RegisterEvent(event) self.events[event] = true end
 	function frame:UnregisterEvent(event) self.events[event] = nil end
 	function frame:SetScript(script, fn) self.scripts[script] = fn end
 	function frame:GetScale() return self.scale end
 	function frame:SetScale(scale) self.scale = scale end
 	function frame:SetPoint(...) self.points[#self.points + 1] = { ... } end
+	function frame:Show() self.shown = true end
+	function frame:Hide() self.shown = false end
+	function frame:IsShown() return self.shown end
 	frame.Icon = { SetTexture = function(icon, texture) icon.texture = texture end }
 	env.__frames[#env.__frames + 1] = frame
 	if name then env[name] = frame end
@@ -54,7 +57,7 @@ function H.NewEnvironment()
 	env.ReloadUI = function() env.__reloadRequested = true end
 	env.SlashCmdList = {}
 	env.C_AddOns = {
-		GetAddOnMetadata = function(addon, field) return field == "Version" and (addon == "totalRP3" and "3.5.4" or "1.0.0") or nil end,
+		GetAddOnMetadata = function(addon, field) return field == "Version" and (addon == "totalRP3" and "3.5.6" or "1.1.2") or nil end,
 		IsAddOnLoaded = function(addon) return env.__loaded[addon] == true end,
 		LoadAddOn = function(addon)
 			env.__loaded[addon] = true

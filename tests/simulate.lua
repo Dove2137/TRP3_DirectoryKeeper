@@ -227,7 +227,7 @@ do
 	writer.TRP3_Register = small
 	H.WriteSavedVariables(B .. "/totalRP3_Data.lua", writer, { "TRP3_Register" })
 	writer.TRP3_Profiles = {}
-	writer.TRP3_Flyway = { currentBuild = 25 }
+	writer.TRP3_Flyway = { currentBuild = 26 }
 	writer.TRP3_Notes = {}
 	H.WriteSavedVariables(B .. "/totalRP3.lua", writer, TRP3_VARIABLES)
 	Copy(exportPath, B .. "/TRP3_DirectoryKeeper_Exchange.lua")

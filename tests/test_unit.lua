@@ -253,8 +253,9 @@ print("Secret values")
 
 -- Stands in for a game secret: reading it as text is an error, as comparing a secret is in game.
 local SECRET = setmetatable({}, { __tostring = function() error("a secret value was read") end })
+local SECRET_KEY = "SECRET_KEY"
 local secretEnv = H.NewEnvironment()
-secretEnv.issecretvalue = function(value) return value == SECRET end
+secretEnv.issecretvalue = function(value) return value == SECRET or value == SECRET_KEY end
 local secretNs = H.LoadAddon(secretEnv, "TRP3_DirectoryKeeper")
 local SecretStorage = secretNs.Storage
 
@@ -266,11 +267,27 @@ local secretFirst = SecretStorage.Save(secretBase, select(2, SecretStorage.Load(
 local secretLoaded, secretStore = SecretStorage.Load(secretFirst)
 local secretSnapshot = SecretStorage.Snapshot(secretLoaded)
 secretLoaded.character["Seen-Realm"].guild = SECRET
+secretLoaded.character["Seen-Realm"][SECRET_KEY] = "secretKey"
+secretLoaded.profiles.P1.about = { v = SECRET, read = SECRET }
 local secretSaved, secretSummary = pcall(SecretStorage.Save, secretLoaded, secretStore, secretSnapshot, INFO)
-Check(secretSaved, "a secret guild name does not stop the archive being saved")
-Check(secretSaved and secretSummary.character ~= nil
-	and SecretStorage.Load(secretSummary).character["Seen-Realm"].profileID == "P1"
-	and SecretStorage.Load(secretSummary).character["Seen-Realm"].guild == nil, "the secret is left out and the character is kept")
+Check(secretSaved, "a secret guild name, key, or nested version does not stop the archive being saved")
+local secretReloaded = secretSaved and SecretStorage.Load(secretSummary)
+Check(secretReloaded and secretReloaded.character["Seen-Realm"].profileID == "P1"
+	and secretReloaded.character["Seen-Realm"].guild == nil
+	and secretReloaded.character["Seen-Realm"][SECRET_KEY] == nil
+	and secretReloaded.profiles.P1.about.v == nil
+	and secretReloaded.profiles.P1.about.read == nil, "secrets are left out and the entry is kept")
+Check(SecretStorage.Fingerprint({ profileID = "P1", [SECRET_KEY] = "x" }) == SecretStorage.Fingerprint({ profileID = "P1" }),
+	"secret keys are ignored by fingerprints")
+
+-- Works when the client does not define issecretvalue at all.
+local noSecretEnv = H.NewEnvironment()
+noSecretEnv.issecretvalue = nil
+local noSecretNs = H.LoadAddon(noSecretEnv, "TRP3_DirectoryKeeper")
+local noSecretSaved = noSecretNs.Storage.Save(secretBase, select(2, noSecretNs.Storage.Load(nil)),
+	noSecretNs.Storage.Snapshot(Archive.NewDirectory()), INFO)
+Check(noSecretNs.Storage.Load(noSecretSaved).character["Seen-Realm"].guild == "Plain",
+	"works when issecretvalue is not defined")
 
 ---------------------------------------------------------------------------
 print("Game clients")
@@ -285,7 +302,7 @@ for _, addon in ipairs({ "TRP3_DirectoryKeeper", "TRP3_DirectoryKeeper_Archive",
 	local toc = assert(io.open(addon .. "/" .. addon .. ".toc", "rb"))
 	local interface = toc:read("*a"):match("## Interface: ([^\r\n]*)")
 	toc:close()
-	Check(interface == "120105, 16001", addon .. " lists the Retail and WoW Forever interface versions")
+	Check(interface == "120107, 16001", addon .. " lists the Retail and WoW Forever interface versions")
 end
 
 ---------------------------------------------------------------------------
@@ -322,11 +339,21 @@ local theirs = {
 }
 
 local exportJob = coroutine.create(function()
-	return Exchange.BuildExport(theirs, {}, { trp3Version = "3.5.4", schema = 25, now = NOW })
+	return Exchange.BuildExport(theirs, {}, { trp3Version = "3.5.5", schema = 25, now = NOW })
 end)
 local _, export = coroutine.resume(exportJob)
 Check(Exchange.CheckHeader(export, 25, NOW) == true, "export header is accepted")
-Check(not Exchange.CheckHeader(export, 26, NOW), "a different TRP3 data format is refused")
+Check(Exchange.CheckHeader(export, 26, NOW) == true, "export from compatible TRP3 data format 25 is accepted on 26")
+Check(not Exchange.CheckHeader(export, 27, NOW), "an incompatible TRP3 data format is refused")
+Check(not Exchange.CheckHeader(export, 24, NOW), "an older unverified TRP3 data format is refused")
+Check(not Exchange.CheckHeader(export, nil, NOW), "a missing TRP3 data format is refused")
+Check(not ns.SchemasCompatible(false, false) and not ns.SchemasCompatible("", "") and not ns.SchemasCompatible("25", "25") and not ns.SchemasCompatible(24, 27),
+	"non-numeric or ungrouped schemas are never treated as compatible")
+local export26 = {}
+for k, v in pairs(export) do export26[k] = v end
+export26.schema = 26
+Check(Exchange.CheckHeader(export26, 25, NOW) == true and Exchange.CheckHeader(export26, 26, NOW) == true,
+	"export from TRP3 data format 26 is accepted on both 25 and 26")
 local tampered = {}
 for k, v in pairs(export) do tampered[k] = v end
 tampered.exportedAt = NOW + 10 * 86400
@@ -468,13 +495,14 @@ local function Copy(value)
 	return copy
 end
 
-local function Session(state, now, during)
+local function Session(state, now, during, schema)
 	local sessionEnv = H.NewEnvironment()
 	sessionEnv.__now = now
 	sessionEnv.TRP3_Register = Copy(state.register)
-	sessionEnv.TRP3_Flyway = { currentBuild = 25 }
+	sessionEnv.TRP3_Flyway = { currentBuild = schema or 26 }
 	sessionEnv.TRP3_Profiles, sessionEnv.TRP3_Notes = {}, {}
 	sessionEnv.TRP3DK_Archive, sessionEnv.TRP3DK_State = Copy(state.archive), Copy(state.keeperState)
+	if state.beforeLoad then state.beforeLoad(sessionEnv) end
 	local sessionNs = H.LoadAddon(sessionEnv, "TRP3_DirectoryKeeper")
 	H.FireEvent(sessionEnv, "ADDON_LOADED", "TRP3_DirectoryKeeper")
 	H.FireEvent(sessionEnv, "PLAYER_ENTERING_WORLD")
@@ -483,6 +511,7 @@ local function Session(state, now, during)
 	H.FireEvent(sessionEnv, "PLAYER_LOGOUT")
 	result.register, result.archive, result.keeperState = sessionEnv.TRP3_Register, sessionEnv.TRP3DK_Archive, sessionEnv.TRP3DK_State
 	result.chat, result.popups = table.concat(sessionEnv.__chat, "\n"), sessionEnv.__popups
+	result.env = sessionEnv
 	return result
 end
 
@@ -527,6 +556,34 @@ Check(H.Count(s6.register.profiles) == 0 and s6.keeperState.lastLogout.trimFallb
 Check(s6.archive.counts.profiles == 50, "and the archive is still saved")
 local s7 = Session({ register = s6.register, archive = s6.archive, keeperState = s6.keeperState }, NOW + 21 * 86400)
 Check(s7.chat:find("trim failed", 1, true) ~= nil, "a failure at logout is reported at the next login")
+
+-- TRP3 Flyway build 25 -> 26 upgrade carries on without pausing (including 0-change incremental saves);
+-- 26 -> 25 rollback works too; unknown future build 27 still pauses.
+local s25 = Session({ register = Directory(10) }, NOW + 60, nil, 25)
+Check(s25.archive.schema == 25, "session on TRP3 format 25 saves schema 25")
+local s26 = Session({ register = Directory(2), archive = s25.archive, keeperState = s25.keeperState }, NOW + 86400, nil, 26)
+Check(s26.pauseReason == nil and s26.shown == 10 and s26.archive.schema == 26 and s26.keeperState.lastLogout.blocksRewritten == 0,
+	"an archive from TRP3 format 25 loads on format 26 without pausing and saves as 26 even with 0 changed blocks")
+local sBack25 = Session({ register = Directory(2), archive = s26.archive, keeperState = s26.keeperState }, NOW + 2 * 86400, nil, 25)
+Check(sBack25.pauseReason == nil and sBack25.shown == 10 and sBack25.archive.schema == 25,
+	"an archive from TRP3 format 26 also loads on format 25 without pausing")
+local s27 = Session({ register = Directory(2), archive = s26.archive, keeperState = s26.keeperState }, NOW + 2 * 86400, nil, 27)
+Check(s27.pauseReason ~= nil and s27.shown == 2 and s27.archive.schema == 26,
+	"an unknown future TRP3 format still pauses and leaves the archive untouched")
+
+-- A failure while creating the directory buttons must not stop PLAYER_LOGOUT from trimming TRP3's file,
+-- and must not leave a partially created button visible on screen.
+local sUiErr = Session({
+	register = Directory(0), archive = s26.archive, keeperState = s26.keeperState,
+	beforeLoad = function(sessionEnv)
+		sessionEnv.TRP3_API.ui.tooltip.setTooltipForSameFrame = function() error("tooltip API changed") end
+	end,
+}, NOW + 2 * 86400, nil, 26)
+Check(sUiErr.pauseReason == nil and sUiErr.shown == 10 and H.Count(sUiErr.register.profiles) == 0,
+	"a button creation error does not prevent PLAYER_LOGOUT from trimming TRP3's directory")
+Check(sUiErr.chat:find("/tdk import", 1, true) ~= nil, "a button creation error falls back to the /tdk chat notice")
+Check(not (sUiErr.env.TRP3DK_ExportButton and sUiErr.env.TRP3DK_ExportButton:IsShown()),
+	"a partial button creation error leaves no orphaned button visible")
 
 print(H.Failures() == 0 and "\nAll unit tests passed." or ("\n" .. H.Failures() .. " unit test(s) FAILED."))
 os.exit(H.Failures() == 0 and 0 or 1)

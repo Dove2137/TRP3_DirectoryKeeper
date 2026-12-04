@@ -17,8 +17,8 @@ Total RP 3 stores everyone you meet in its *Directory*. By default it removes pr
 
 ## Requirements
 
-- World of Warcraft Retail, patch 12.1.5 (Interface 120105), or WoW Forever, patch 1.60.1 (Interface 16001)
-- Total RP 3 3.5.5 (3.5.4 also works)
+- World of Warcraft Retail, patch 12.1.7 (Interface 120107), or WoW Forever, patch 1.60.1 (Interface 16001)
+- Total RP 3 3.5.6 (3.5.4 and 3.5.5 also work)
 
 ## Installation
 
@@ -49,7 +49,7 @@ The exchange file is stored at `World of Warcraft\_retail_\WTF\Account\<YOUR ACC
 - **Importing:** with the game closed (or at character selection), put the received file in that folder. Log in, open the Characters tab and click **Import**. The game reloads after the import.
 - **Exporting:** click **Export**, confirm, then reload. Send the file to the other player, preferably zipped.
 
-Both players need the same Total RP 3 version. See [docs/SHARING.md](docs/SHARING.md) for what is included, what is skipped, and how received files are checked.
+Both players need a compatible Total RP 3 version. See [docs/SHARING.md](docs/SHARING.md) for what is included, what is skipped, and how received files are checked.
 
 ## Things to know
 

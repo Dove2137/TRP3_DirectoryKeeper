@@ -113,6 +113,7 @@ end
 
 local function CreateIconButton(name, parent, scale, icon)
 	local button = CreateFrame("Button", name, parent, "TRP3_IconButton")
+	button:Hide()
 	button:SetScale(scale)
 	button.Icon:SetTexture(icon)
 	return button
@@ -140,6 +141,8 @@ function UI.CreateDirectoryButtons()
 		"Adds the characters from a received export file that are not in your directory yet.|n|nCharacters you already have are never changed.")
 	importButton:SetScript("OnClick", function() ns.Exchange.StartImport() end)
 
+	exportButton:Show()
+	importButton:Show()
 	UI.buttonsCreated = true
 	return true
 end

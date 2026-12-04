@@ -25,7 +25,7 @@ Serializer.MAX_DEPTH = 32
 
 -- Midnight (12.x) secret values cannot be saved (TRP3 can store game values such as a guild name
 -- read during a session); skip them one by one so a single secret never spoils a whole chunk.
-local issecretvalue = issecretvalue
+local issecretvalue = issecretvalue or function() return false end
 
 ---------------------------------------------------------------------------
 -- Writing
@@ -59,10 +59,12 @@ end
 local WriteValue
 
 function WriteValue(value, buffer, n, depth)
-	local valueType = type(value)
 	if issecretvalue(value) then
 		n = n + 1; buffer[n] = "nil"
-	elseif valueType == "string" then
+		return n
+	end
+	local valueType = type(value)
+	if valueType == "string" then
 		n = n + 1; buffer[n] = format("%q", value)
 	elseif valueType == "number" then
 		n = n + 1; buffer[n] = SerializeNumber(value)
@@ -71,12 +73,14 @@ function WriteValue(value, buffer, n, depth)
 	elseif valueType == "table" and depth < Serializer.MAX_DEPTH then
 		n = n + 1; buffer[n] = "{"
 		for key, sub in pairs(value) do
-			local subType = type(sub)
-			if subType == "string" or subType == "number" or subType == "boolean" or subType == "table" then
-				local afterKey = WriteKey(key, buffer, n)
-				if afterKey then
-					n = WriteValue(sub, buffer, afterKey, depth + 1)
-					n = n + 1; buffer[n] = ","
+			if not issecretvalue(sub) then
+				local subType = type(sub)
+				if subType == "string" or subType == "number" or subType == "boolean" or subType == "table" then
+					local afterKey = WriteKey(key, buffer, n)
+					if afterKey then
+						n = WriteValue(sub, buffer, afterKey, depth + 1)
+						n = n + 1; buffer[n] = ","
+					end
 				end
 			end
 		end

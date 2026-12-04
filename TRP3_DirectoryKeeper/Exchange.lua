@@ -277,8 +277,8 @@ function Exchange.CheckHeader(exchange, schema, now)
 	if exchange.format ~= ns.EXCHANGE_FORMAT then
 		return nil, ("This export uses file format %s, but this version of TRP3 Directory Keeper reads format %s. Update the addon on both sides."):format(tostring(exchange.format), ns.EXCHANGE_FORMAT)
 	end
-	if exchange.schema ~= schema then
-		return nil, ("This export was made with Total RP 3 data format %s, but your Total RP 3 uses %s. Both players need the same Total RP 3 version."):format(tostring(exchange.schema), tostring(schema))
+	if not ns.SchemasCompatible(exchange.schema, schema) then
+		return nil, ("This export was made with Total RP 3 data format %s, but your Total RP 3 uses %s. Both players need a compatible Total RP 3 version."):format(tostring(exchange.schema), tostring(schema))
 	end
 	if type(exchange.exportedAt) ~= "number" or exchange.exportedAt > now + 86400 then
 		return nil, "This export has an invalid date (is the exporter's PC clock wrong?)."
@@ -467,7 +467,7 @@ local FOLDER_HINT = "|cff66ccffTo open your World of Warcraft folder: in the Bat
 
 function Exchange.StartExport()
 	local directory = TRP3_Register
-	if type(directory) ~= "table" or type(directory.profiles) ~= "table" then
+	if type(directory) ~= "table" or type(directory.profiles) ~= "table" or not GetSchema() then
 		ns.UI.Alert("Total RP 3's directory is not available.")
 		return
 	end

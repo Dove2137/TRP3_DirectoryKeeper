@@ -83,7 +83,7 @@ local function GetPauseReason()
 		return DescribeArchiveProblem()
 	end
 	local savedSchema = ns.store.meta.schema
-	if savedSchema and savedSchema ~= schema and not Archive.IsEmpty(ns.archive) then
+	if savedSchema and not ns.SchemasCompatible(savedSchema, schema) and not Archive.IsEmpty(ns.archive) then
 		return format("the archive was saved with Total RP 3 data format %s, but Total RP 3 now uses %s. Update TRP3 Directory Keeper; until then the archive is left untouched", tostring(savedSchema), tostring(schema))
 	end
 	return nil
@@ -117,7 +117,7 @@ local function OnLoginComplete()
 	end
 
 	local started = debugprofilestop()
-	ns.session = {}
+	ns.session = { schema = TRP3_Flyway and TRP3_Flyway.currentBuild }
 	local ok, err = pcall(Archive.Merge, TRP3_Register, ns.archive, TRP3_Register.blockList, time(), ns.session)
 	status.mergeMs = debugprofilestop() - started
 	if ok then
@@ -156,8 +156,9 @@ local function OnLogout()
 	-- archive unchanged.
 	local written, saved, summary = false, nil, nil
 	if updated then
+		local schema = (TRP3_Flyway and TRP3_Flyway.currentBuild) or session.schema
 		written, saved, summary = pcall(Storage.Save, ns.archive, ns.store, ns.snapshot, {
-			schema = TRP3_Flyway.currentBuild, now = time(), addonVersion = ns.VERSION,
+			schema = schema, now = time(), addonVersion = ns.VERSION,
 		})
 		if written then
 			_G[ns.ARCHIVE_VARIABLE] = saved
@@ -196,11 +197,12 @@ frame:SetScript("OnEvent", function(self, event, arg1)
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+		self:RegisterEvent("PLAYER_LOGOUT")
 		OnLoginComplete()
-		if not ns.UI.CreateDirectoryButtons() then
+		local ok, created = pcall(ns.UI.CreateDirectoryButtons)
+		if not ok or not created then
 			ns.Print("The Import and Export buttons could not be added to the directory (Total RP 3 changed its layout). Use /tdk import and /tdk export instead.")
 		end
-		self:RegisterEvent("PLAYER_LOGOUT")
 	elseif event == "PLAYER_LOGOUT" then
 		OnLogout()
 	end

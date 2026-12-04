@@ -100,7 +100,7 @@ The warning returns at every login until the archive is back, or until you type 
 |---|---|
 | The archive addon is disabled | The game does not load Directory Keeper at all (the archive is a required dependency). TRP3 runs normally, and the archive file is left untouched. |
 | Only the code addon is disabled | The archive addon still loads and the game saves its file back unchanged. |
-| Total RP 3 updated its data format (`TRP3_Flyway.currentBuild` differs from the archive's) | Directory Keeper pauses: nothing is added, and the archive is not rewritten. `/tdk` shows the reason. |
+| Total RP 3 updated its data format to an incompatible build (`TRP3_Flyway.currentBuild`) | Directory Keeper pauses: nothing is added, and the archive is not rewritten. `/tdk` shows the reason. |
 | The archive file was written by a newer Directory Keeper | Directory Keeper pauses and leaves the file alone. |
 | The archive file is missing, empty or much smaller than at its last save | Directory Keeper pauses and shows how to save the game's backup copy. See [A missing or damaged archive file](#a-missing-or-damaged-archive-file). |
 | An archive block can't be read | It is reported in chat and kept in the file untouched, never thrown away. |

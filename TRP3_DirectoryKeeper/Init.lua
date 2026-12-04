@@ -19,6 +19,19 @@ ns.EXCHANGE_VARIABLE = "TRP3DK_Exchange"
 ns.EXCHANGE_KIND = "TRP3 Directory Keeper export"
 ns.EXCHANGE_FORMAT = 1
 
+-- Total RP 3 Flyway builds that share the same directory (TRP3_Register) format.
+-- Build 26 (TRP3 3.5.6) only migrated TRP3_Profiles and TRP3_Characters; TRP3_Register did not change.
+local SCHEMA_GROUP = {
+	[25] = 25,
+	[26] = 25,
+}
+
+function ns.SchemasCompatible(a, b)
+	if type(a) ~= "number" or type(b) ~= "number" then return false end
+	if a == b then return true end
+	return SCHEMA_GROUP[a] ~= nil and SCHEMA_GROUP[a] == SCHEMA_GROUP[b]
+end
+
 -- WoW loads a saved-variables file as one Lua 5.1 chunk, which allows at most 262,143 unique
 -- constants. A TRP3 directory profile needs about 16.5 of them on average (measured on a
 -- 15,500-profile directory), which is what the near-limit warning is based on.

@@ -55,7 +55,7 @@ Unit tests on small hand-made directories:
 - entries in TRP3's directory that are not tables, and the fallback for a failed trim;
 - a missing or smaller archive file, played as whole sessions, and `/tdk accept`;
 - import planning: add-only, ignore list, ID checks, date capping;
-- negative zero, secret values and the game client checks.
+- negative zero, secret values, schema compatibility, button-creation failures and the game client checks.
 
 ```sh
 lua5.1 tests/simulate.lua <totalRP3_Data.lua> <totalRP3.lua> <work folder>
@@ -76,7 +76,7 @@ It works on any directory size, including the small, recent directory of a new g
 ## Release checklist
 
 1. Update `## Version` in all three TOC files, and `## Interface` for a new game patch (each TOC lists Retail and WoW Forever).
-2. If Total RP 3 changed its data format (`SCHEMA_VERSION` in `totalRP3/Core/Flyway.lua`), check that the archive's contents still match. Directory Keeper pauses on a format change until it is updated.
+2. If Total RP 3 changed its data format (`SCHEMA_VERSION` in `totalRP3/Core/Flyway.lua`), check whether `TRP3_Register` changed. If `TRP3_Register` is unchanged, add the new build to `SCHEMA_GROUP` in `Init.lua`; otherwise update the archive handling. Directory Keeper pauses on an unknown format change until it is updated.
 3. Check that Total RP 3 still has `TRP3_RegisterListCharactFilter`, `TRP3_RegisterListCharactFilterButton`, the `TRP3_IconButton` template, `TRP3_API.register.sanitizeProfile` and `TRP3_API.ui.tooltip.setTooltipForSameFrame`.
 4. Run both test scripts.
 5. Add a `CHANGELOG.md` entry.
